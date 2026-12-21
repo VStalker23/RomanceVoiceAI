@@ -162,6 +162,19 @@ jobs:
           p.write_text(p.read_text().replace('Romance Voice AI 0.6','Romance Voice AI 0.7'))
           p=Path('app/build.gradle.kts')
           p.write_text(p.read_text().replace('versionCode = 6','versionCode = 7').replace('versionName = "0.6"','versionName = "0.7"'))
+          p=Path('app/src/main/java/com/romancevoice/CaptureService.kt')
+          s=p.read_text().replace('raw==candidate && raw!=last','raw!=last')
+          s=s.replace('im.height*37/100','im.height*30/100').replace('im.height*83/100','im.height*90/100')
+          s=s.replace('t.pageSegMode=6','t.pageSegMode=3')
+          s=s.replace('raw!=last','dialogueKey(raw)!=dialogueKey(last)')
+          s=s.replace('private fun tick()', '''private fun dialogueKey(value:String):String = value.lowercase().filter{it in 'а'..'я' || it=='ё'}
+          private fun tick()''')
+          s=s.replace('voice.render(name,text.take(2000),file)','status("OCR: "+text.take(120)); voice.render(name,text.take(2000),file)')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          p.write_text(p.read_text().replace('Romance Voice AI 0.7','Romance Voice AI 0.8'))
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 7','versionCode = 8').replace('versionName = "0.7"','versionName = "0.8"'))
           PY
       - name: Build
         working-directory: RomanceVoice-v03
