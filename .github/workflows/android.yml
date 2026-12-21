@@ -245,6 +245,51 @@ jobs:
           p.write_text(p.read_text().replace('Romance Voice AI 0.10','Romance Voice AI 0.11'))
           p=Path('app/build.gradle.kts')
           p.write_text(p.read_text().replace('versionCode = 10','versionCode = 11').replace('versionName = "0.10"','versionName = "0.11"'))
+          p=Path('app/src/main/java/com/romancevoice/CaptureService.kt')
+          s=p.read_text()
+          import re
+          helper='''private fun dialogueImage(b:android.graphics.Bitmap):android.graphics.Bitmap? {
+              val w=b.width; val h=b.height
+              val pixels=IntArray(w*h); b.getPixels(pixels,0,w,0,0,w,h)
+              fun panel(c:Int):Boolean {
+                  val r=(c shr 16) and 255; val g=(c shr 8) and 255; val bl=c and 255
+                  return r in 35..180 && r>g*1.45 && r>bl*1.15 && g<100
+              }
+              var top=-1; var bottom=-1; var start=-1; var best=0
+              for(y in 0 until h step 2){
+                  var count=0
+                  for(x in w/10 until w*9/10 step 4) if(panel(pixels[y*w+x])) count++
+                  if(count>w*0.12){if(start<0)start=y}
+                  else if(start>=0){if(y-start>best){best=y-start;top=start;bottom=y};start=-1}
+              }
+              if(start>=0 && h-start>best){best=h-start;top=start;bottom=h}
+              if(best<h*0.045 || top<0)return null
+              val left=w*8/100; val right=w*92/100
+              val out=android.graphics.Bitmap.createBitmap(right-left,bottom-top,android.graphics.Bitmap.Config.ARGB_8888)
+              val data=IntArray(out.width*out.height)
+              for(y in 0 until out.height)for(x in 0 until out.width){
+                  val c=pixels[(y+top)*w+x+left];val r=(c shr 16) and 255;val g=(c shr 8) and 255;val bl=c and 255
+                  data[y*out.width+x]=if(r>170 && g>150 && bl>140 && kotlin.math.abs(g-bl)<65) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+              }
+              out.setPixels(data,0,out.width,0,0,out.width,out.height)
+              return out
+          }
+          private fun tick()'''
+          s=s.replace('private fun tick()',helper)
+          pattern=r'(\b(?:ocr\??|t)\.setImage\()([A-Za-z_][A-Za-z_0-9]*)(\))'
+          def wrap(m):
+              obj=m.group(1).split('.')[0]
+              return 'val preparedDialogue=dialogueImage('+m.group(2)+'); if(preparedDialogue!=null) '+m.group(1)+'preparedDialogue'+m.group(3)+' else '+obj+'.clear()'
+          s,n=re.subn(pattern,wrap,s,count=1)
+          assert n==1, "OCR image call not found"
+          s=s.replace('t.pageSegMode=11','t.pageSegMode=6')
+          s=re.sub(r'(\bval raw\s*=\s*)([^\n;]+)',lambda m:m.group(1)+'if(preparedDialogue==null) "" else ('+m.group(2)+').also{preparedDialogue.recycle()}',s,count=1)
+          s=s.replace('dialogueKey(raw)!=dialogueKey(last)','dialogueKey(raw)!=dialogueKey(last) && (ocr?.meanConfidence() ?: 0)>=55')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          p.write_text(p.read_text().replace('Romance Voice AI 0.11','Romance Voice AI 0.12'))
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 11','versionCode = 12').replace('versionName = "0.11"','versionName = "0.12"'))
           PY
       - name: Build
         working-directory: RomanceVoice-v03
