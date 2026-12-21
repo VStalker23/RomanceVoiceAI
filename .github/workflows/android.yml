@@ -23,7 +23,7 @@ jobs:
           cd RomanceVoice-v03
           mkdir -p app/libs app/src/main/assets/tessdata app/src/main/assets/voices
           curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar -o app/libs/sherpa-onnx.aar
-          curl -fL https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata -o app/src/main/assets/tessdata/rus.traineddata
+          curl -fL https://raw.githubusercontent.com/tesseract-ocr/tessdata/3.04.00/rus.traineddata -o app/src/main/assets/tessdata/rus.traineddata
           for voice in irina dmitri denis ruslan; do
             name=vits-piper-ru_RU-$voice-medium
             curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$name.tar.bz2 -o /tmp/$name.tar.bz2
@@ -117,6 +117,34 @@ jobs:
           p.write_text(p.read_text().replace('Romance Voice AI 0.4','Romance Voice AI 0.5'))
           p=Path('app/build.gradle.kts')
           p.write_text(p.read_text().replace('versionCode = 4','versionCode = 5').replace('versionName = "0.4"','versionName = "0.5"'))
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          s=p.read_text().replace('Romance Voice AI 0.5','Romance Voice AI 0.6')
+          s=s.replace('else if(!target.exists())','else if(path=="tessdata/rus.traineddata" || !target.exists())')
+          s=s.replace('button("Проверить голос")', '''button("Проверить OCR") {
+              Thread {
+                  val t=com.googlecode.tesseract.android.TessBaseAPI()
+                  val result=try {
+                      val f=File(filesDir,"tessdata/rus.traineddata")
+                      require(f.length()>100000) {"Missing OCR model: "+f.length()}
+                      require(t.init(filesDir.absolutePath,"rus",0)) {"OCR init failed: "+f.length()+" bytes"}
+                      val b=android.graphics.Bitmap.createBitmap(900,160,android.graphics.Bitmap.Config.ARGB_8888)
+                      val c=android.graphics.Canvas(b); c.drawColor(android.graphics.Color.WHITE)
+                      val paint=android.graphics.Paint(3).apply { color=android.graphics.Color.BLACK; textSize=54f }
+                      c.drawText("Проверка русского текста",20f,95f,paint)
+                      t.setImage(b); val recognized=t.utF8Text.orEmpty(); b.recycle()
+                      require(recognized.contains("Проверка",true)) {"OCR result: "+recognized}
+                      "OCR OK: "+recognized
+                  } catch(e:Throwable){e.toString()} finally {t.end()}
+                  runOnUiThread {android.app.AlertDialog.Builder(this).setTitle("OCR").setMessage(result).setPositiveButton("OK",null).show()}
+              }.start()
+          }
+          button("Проверить голос")''')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/CaptureService.kt')
+          s=p.read_text().replace('t.init(filesDir.absolutePath,"rus")','t.init(filesDir.absolutePath,"rus",0)').replace('status("Ошибка OCR")','status("Ошибка OCR: "+File(filesDir,"tessdata/rus.traineddata").length()+" bytes")')
+          p.write_text(s)
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 5','versionCode = 6').replace('versionName = "0.5"','versionName = "0.6"'))
           PY
       - name: Build
         working-directory: RomanceVoice-v03
