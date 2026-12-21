@@ -175,6 +175,44 @@ jobs:
           p.write_text(p.read_text().replace('Romance Voice AI 0.7','Romance Voice AI 0.8'))
           p=Path('app/build.gradle.kts')
           p.write_text(p.read_text().replace('versionCode = 7','versionCode = 8').replace('versionName = "0.7"','versionName = "0.8"'))
+          p=Path('app/src/main/java/com/romancevoice/LocalVoice.kt')
+          s=p.read_text()
+          s=s.replace('val tts=android.speech.tts.TextToSpeech(context.applicationContext){ init=it; ready.countDown() }','''val installed=context.packageManager.queryIntentServices(android.content.Intent("android.intent.action.TTS_SERVICE"),0).any{it.serviceInfo.packageName=="ru.kost.ruvoice"}
+              val listener=android.speech.tts.TextToSpeech.OnInitListener { init=it; ready.countDown() }
+              val tts=if(installed) android.speech.tts.TextToSpeech(context.applicationContext,listener,"ru.kost.ruvoice") else android.speech.tts.TextToSpeech(context.applicationContext,listener)''')
+          s=s.replace('require(tts.setVoice(voices.sortedBy{it.name}[(name.hashCode() and Int.MAX_VALUE)%voices.size])==0)','''val prefs=context.getSharedPreferences("character_voices",0)
+                  val key=name.trim().lowercase()
+                  val male=setOf("эллиот","александр","люцифер","мальбонте","дмитрий","каин","давид","рафаил","лиам","роб","амрит","рам","камал","кристиан","лео","влад","кайл")
+                  val female=setOf("вики","лейн","ева","агата","амала","деви","мими","сара","лилия","мэри","софи","эва","вера")
+                  val gender=prefs.getString("gender:"+key,null) ?: when(key){in male->"m";in female->"f";"narrator","рассказчик"->"f";else->"unknown"}
+                  val maleVoices=voices.filter{v->listOf("aidar","eugene","dmitri","denis","ruslan","male","alexandr").any{v.name.lowercase().contains(it)} && !v.name.lowercase().contains("female")}
+                  val femaleVoices=voices.filter{v->listOf("baya","xenia","kseniya","irina","female").any{v.name.lowercase().contains(it)}}
+                  val pool=when(gender){"m"->maleVoices;"f"->femaleVoices;else->emptyList()}.ifEmpty{voices}.sortedBy{it.name}
+                  val saved=prefs.getString("voice:"+key,null)
+                  val selected=pool.firstOrNull{it.name==saved} ?: pool[(key.hashCode() and Int.MAX_VALUE)%pool.size]
+                  require(tts.setVoice(selected)==0) {"Voice unavailable"}
+                  prefs.edit().putString("voice:"+key,selected.name).apply()''')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/CaptureService.kt')
+          s=p.read_text()
+          import re
+          s=re.sub(r'(\bval\s+text\s*=\s*)lines\.drop\(1\)',r'\1(if(lines.size>1 && lines.first().trim().matches(Regex("[А-ЯЁ][а-яё]{1,20}"))) lines.drop(1) else lines)',s)
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          s=p.read_text().replace('Romance Voice AI 0.8','Romance Voice AI 0.9')
+          s=s.replace('button("Проверить голос")', '''button("Голос персонажа") {
+              val name=android.widget.EditText(this).apply{hint="Имя персонажа"}
+              android.app.AlertDialog.Builder(this).setTitle("Имя персонажа").setView(name).setPositiveButton("Далее"){_,_->
+                  val key=name.text.toString().trim().lowercase()
+                  if(key.isNotEmpty()) android.app.AlertDialog.Builder(this).setTitle("Голос").setItems(arrayOf("Мужской","Женский")){_,which->
+                      getSharedPreferences("character_voices",0).edit().putString("gender:"+key,if(which==0)"m" else "f").remove("voice:"+key).apply()
+                  }.show()
+              }.setNegativeButton("Отмена",null).show()
+          }
+          button("Проверить голос")''')
+          p.write_text(s)
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 8','versionCode = 9').replace('versionName = "0.8"','versionName = "0.9"'))
           PY
       - name: Build
         working-directory: RomanceVoice-v03
