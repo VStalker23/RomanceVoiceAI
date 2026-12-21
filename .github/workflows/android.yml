@@ -45,6 +45,37 @@ jobs:
           for(i in 0 until layout.childCount) layout.getChildAt(i).isEnabled=false
           Thread { try { copyAssets("tessdata");copyAssets("voices");runOnUiThread{for(i in 0 until layout.childCount) layout.getChildAt(i).isEnabled=true;Toast.makeText(this,"Готово",0).show()} } catch(e:Exception){runOnUiThread{Toast.makeText(this,"Ошибка: "+e.message,1).show()}} }.start()''')
           p.write_text(s)
+          p=Path('app/src/main/AndroidManifest.xml')
+          p.write_text(p.read_text().replace('<application ', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><application '))
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          s=p.read_text().replace('Romance Voice AI 0.3','Romance Voice AI 0.4')
+          s=s.replace('setContentView(layout)', 'setContentView(layout)\n if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"),42)')
+          s=s.replace('button("Остановить")', '''button("Проверить голос") {
+              Thread { try {
+                  val v=LocalVoice(this)
+                  val f=File(cacheDir,"test.wav")
+                  try { v.render("Narrator","Привет! Проверка русской озвучки.",f) } finally { v.close() }
+                  runOnUiThread { try { val player=android.media.MediaPlayer(); player.setDataSource(f.absolutePath); player.prepare(); player.setOnCompletionListener { it.release() }; player.start() } catch(e:Throwable){Toast.makeText(this,e.toString(),1).show()} }
+              } catch(e:Throwable){runOnUiThread{Toast.makeText(this,e.toString(),1).show()}} }.start()
+          }
+          button("Остановить")''')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/CaptureService.kt')
+          s=p.read_text().replace('im.height*55/100','im.height*38/100').replace('im.height-y','(im.height*72/100-y).coerceAtLeast(1)')
+          s=s.replace('raw==candidate && raw!=last','raw!=last').replace('raw.length>12','raw.length>5 && raw.any{it in \'А\'..\'я\'}')
+          s=s.replace('catch(e:Exception){ android.util.Log.e("RomanceVoice","Capture error",e) }','catch(e:Throwable){ android.util.Log.e("RomanceVoice","Capture error",e); status(e.toString()) }')
+          s=s.replace('if(!t.init(filesDir.absolutePath,"rus")){ t.end(); stopSelf(); return@post }; ocr=t; tick()', 'try { if(!t.init(filesDir.absolutePath,"rus")){ t.end(); status("Ошибка OCR"); return@post }; ocr=t; status("OCR готов"); tick() } catch(e:Throwable){status(e.toString())}')
+          s=s.replace('private fun tick()', '''private fun status(message:String){
+              getSystemService(NotificationManager::class.java).notify(1,Notification.Builder(this,"capture").setContentTitle("Romance Voice AI").setContentText(message.take(180)).setSmallIcon(android.R.drawable.ic_btn_speak_now).setOngoing(true).build())
+          }
+          private fun tick()''')
+          s=s.replace('voice.render(name,text.take(2000),file)','status("Озвучка: "+text.take(80)); voice.render(name,text.take(2000),file)')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/LocalVoice.kt')
+          s=p.read_text().replace('val samples = audio.samples; val rate = audio.sampleRate','val samples = audio.samples; val rate = audio.sampleRate; require(samples.isNotEmpty() && rate>0) { "Voice returned no audio" }')
+          p.write_text(s)
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 3','versionCode = 4').replace('versionName = "0.3"','versionName = "0.4"'))
           PY
       - name: Build
         working-directory: RomanceVoice-v03
