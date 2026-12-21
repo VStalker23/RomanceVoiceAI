@@ -76,6 +76,47 @@ jobs:
           p.write_text(s)
           p=Path('app/build.gradle.kts')
           p.write_text(p.read_text().replace('versionCode = 3','versionCode = 4').replace('versionName = "0.3"','versionName = "0.4"'))
+          p=Path('app/src/main/java/com/romancevoice/LocalVoice.kt')
+          s=p.read_text()
+          s=s.replace('fun render(name: String, text: String, output: File) {','''fun render(name: String, text: String, output: File) {
+              try { renderNeural(name,text,output) }
+              catch(e:Throwable) {
+                  android.util.Log.e("RomanceVoice","Neural synthesis failed; trying offline Android voice",e)
+                  renderFallback(text,output)
+              }
+          }
+          private fun renderFallback(text:String,output:File) {
+              val ready=java.util.concurrent.CountDownLatch(1)
+              var init=-1
+              val tts=android.speech.tts.TextToSpeech(context.applicationContext){ init=it; ready.countDown() }
+              try {
+                  require(ready.await(20,java.util.concurrent.TimeUnit.SECONDS) && init==0) {"Android speech engine unavailable"}
+                  val voices=tts.voices.orEmpty().filter{it.locale.language=="ru" && !it.isNetworkConnectionRequired}
+                  require(voices.isNotEmpty()) {"Install an offline Russian voice in Android text-to-speech settings"}
+                  require(tts.setVoice(voices.first())==0) {"Russian voice unavailable"}
+                  val done=java.util.concurrent.CountDownLatch(1)
+                  var ok=false
+                  tts.setOnUtteranceProgressListener(object:android.speech.tts.UtteranceProgressListener(){
+                      override fun onStart(id:String?) {}
+                      override fun onDone(id:String?) {ok=true;done.countDown()}
+                      override fun onError(id:String?) {done.countDown()}
+                  })
+                  output.delete()
+                  require(tts.synthesizeToFile(text,android.os.Bundle(),output,"fallback")==0) {"Speech request failed"}
+                  require(done.await(45,java.util.concurrent.TimeUnit.SECONDS) && ok && output.length()>44) {"Offline Android voice failed"}
+              } finally {tts.shutdown()}
+          }
+          private fun renderNeural(name: String, text: String, output: File) {''')
+          s=s.replace('numThreads = 2)))','numThreads = 2, debug = true)))')
+          s=s.replace('val audio = engine.generate(text = text, sid = 0, speed = 0.9f + ((key.hashCode() and Int.MAX_VALUE) % 5)*0.05f)','val audio = engine.generate(text = text.trim().replace("\\n"," "), sid = 0, speed = 1.0f)')
+          p.write_text(s)
+          p=Path('app/src/main/AndroidManifest.xml')
+          s=p.read_text().replace('<application ', '<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries><application ')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          p.write_text(p.read_text().replace('Romance Voice AI 0.4','Romance Voice AI 0.5'))
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 4','versionCode = 5').replace('versionName = "0.4"','versionName = "0.5"'))
           PY
       - name: Build
         working-directory: RomanceVoice-v03
