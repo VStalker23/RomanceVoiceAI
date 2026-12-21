@@ -145,6 +145,23 @@ jobs:
           p.write_text(s)
           p=Path('app/build.gradle.kts')
           p.write_text(p.read_text().replace('versionCode = 5','versionCode = 6').replace('versionName = "0.5"','versionName = "0.6"'))
+          p=Path('app/src/main/java/com/romancevoice/LocalVoice.kt')
+          s=p.read_text()
+          s=s.replace('try { renderNeural(name,text,output) }','''val cleaned = text.replace(Regex("[^А-Яа-яЁё\\\\s,.!?;:–—-]")," ").replace(Regex("(?<![А-Яа-яЁё])[,.!?;:–—-]+")," ").replace(Regex("\\\\s+")," ").trim()
+              require(cleaned.any { it in 'А'..'я' || it=='ё' || it=='Ё' }) {"No Russian dialogue"}
+              try { renderNeural(name,cleaned,output) }''').replace('renderFallback(text,output)','renderFallback(cleaned,output)')
+          s=s.replace('require(tts.setVoice(voices.first())==0)', 'require(tts.setVoice(voices.sortedBy{it.name}[(name.hashCode() and Int.MAX_VALUE)%voices.size])==0)').replace('private fun renderFallback(text:String,output:File)','private fun renderFallback(name:String,text:String,output:File)').replace('renderFallback(cleaned,output)','renderFallback(name,cleaned,output)')
+          s=s.replace('val done=java.util.concurrent.CountDownLatch(1)','tts.setSpeechRate(0.95f); tts.setPitch(0.92f + ((name.hashCode() and Int.MAX_VALUE)%5)*0.04f)\n              val done=java.util.concurrent.CountDownLatch(1)')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/CaptureService.kt')
+          s=p.read_text().replace('im.height*38/100','im.height*37/100').replace('im.height*72/100','im.height*83/100')
+          s=s.replace('raw!=last','raw==candidate && raw!=last')
+          s=s.replace('ocr=t; status("OCR готов")','t.pageSegMode=6; ocr=t; status("OCR готов")')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          p.write_text(p.read_text().replace('Romance Voice AI 0.6','Romance Voice AI 0.7'))
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 6','versionCode = 7').replace('versionName = "0.6"','versionName = "0.7"'))
           PY
       - name: Build
         working-directory: RomanceVoice-v03
