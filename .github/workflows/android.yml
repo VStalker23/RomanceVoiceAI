@@ -229,6 +229,22 @@ jobs:
           p.write_text(p.read_text().replace('Romance Voice AI 0.9','Romance Voice AI 0.10'))
           p=Path('app/build.gradle.kts')
           p.write_text(p.read_text().replace('versionCode = 9','versionCode = 10').replace('versionName = "0.9"','versionName = "0.10"'))
+          p=Path('app/src/main/java/com/romancevoice/CaptureService.kt')
+          s=p.read_text()
+          import re
+          s=re.sub(r'\braw\.length\s*>\s*\d+', 'raw.any{it in \'А\'..\'я\' || it==\'ё\' || it==\'Ё\'}',s)
+          s=re.sub(r'\btext\.length\s*<\s*\d+', 'text.none{it in \'А\'..\'я\' || it==\'ё\' || it==\'Ё\'}',s)
+          s=s.replace('dialogueKey(raw)!=dialogueKey(last)','dialogueKey(raw)!=dialogueKey(last)')
+          s=s.replace('header.lowercase() !in setOf("да"','header.lowercase() !in setOf("это","что","стой","жди","уходи","постой","почему","да"')
+          s=s.replace('t.pageSegMode=3','t.pageSegMode=11')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/LocalVoice.kt')
+          s=p.read_text().replace('"вики","лейн"','"мария","вики","лейн"')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          p.write_text(p.read_text().replace('Romance Voice AI 0.10','Romance Voice AI 0.11'))
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 10','versionCode = 11').replace('versionName = "0.10"','versionName = "0.11"'))
           PY
       - name: Build
         working-directory: RomanceVoice-v03
