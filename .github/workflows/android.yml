@@ -213,6 +213,22 @@ jobs:
           p.write_text(s)
           p=Path('app/build.gradle.kts')
           p.write_text(p.read_text().replace('versionCode = 8','versionCode = 9').replace('versionName = "0.8"','versionName = "0.9"'))
+          p=Path('app/src/main/java/com/romancevoice/CaptureService.kt')
+          s=p.read_text()
+          old='val name=if(lines.size>1 && lines[0].length<30)lines[0] else "Narrator"; speak(name,if(name=="Narrator")raw else lines.drop(1).joinToString(" "))'
+          new='''val header=lines.first().trim()
+              val isNarration=header.matches(Regex("[.…\\\\s]+"))
+              val isName=lines.size>1 && header.matches(Regex("[А-ЯЁ][а-яё]+(?:[ -][А-ЯЁ][а-яё]+)?")) && header.lowercase() !in setOf("да","нет","привет","спасибо","хорошо","конечно","ладно","отлично","почему","зачем","пожалуйста")
+              val name=if(isName)header else "Narrator"
+              val dialogue=if(isName || isNarration)lines.drop(1).joinToString(" ") else lines.joinToString(" ")
+              if(dialogue.any{it.isLetter()}) { status("OCR: "+dialogue.take(120)); speak(name,dialogue) }'''
+          assert old in s, "Dialogue parser not found"
+          s=s.replace(old,new)
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          p.write_text(p.read_text().replace('Romance Voice AI 0.9','Romance Voice AI 0.10'))
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 9','versionCode = 10').replace('versionName = "0.9"','versionName = "0.10"'))
           PY
       - name: Build
         working-directory: RomanceVoice-v03
