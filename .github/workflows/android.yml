@@ -23,7 +23,7 @@ jobs:
           cd RomanceVoice-v03
           mkdir -p app/libs app/src/main/assets/tessdata app/src/main/assets/voices
           curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar -o app/libs/sherpa-onnx.aar
-          curl -fL https://raw.githubusercontent.com/tesseract-ocr/tessdata/3.04.00/rus.traineddata -o app/src/main/assets/tessdata/rus.traineddata
+          curl -fL https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/rus.traineddata -o app/src/main/assets/tessdata/rus.traineddata
           for voice in irina dmitri denis ruslan; do
             name=vits-piper-ru_RU-$voice-medium
             curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$name.tar.bz2 -o /tmp/$name.tar.bz2
@@ -300,6 +300,68 @@ jobs:
           p.write_text(p.read_text().replace('Romance Voice AI 0.12','Romance Voice AI 0.13'))
           p=Path('app/build.gradle.kts')
           p.write_text(p.read_text().replace('versionCode = 12','versionCode = 13').replace('versionName = "0.12"','versionName = "0.13"'))
+          p=Path('app/src/main/java/com/romancevoice/CaptureService.kt')
+          s=p.read_text()
+          s=s.replace('private fun dialogueImage(', 'private var detectedSpeaker="Narrator"\n          private fun dialogueImage(')
+          s=s.replace('for(y in 0 until h step 2){','''val settings=getSharedPreferences("ocr_region",0)
+              val minY=h*settings.getInt("top",0)/100
+              val maxY=h*settings.getInt("bottom",100)/100
+              for(y in minY until maxY step 2){''')
+          s=s.replace('if(start>=0 && h-start>best){best=h-start;top=start;bottom=h}','if(start>=0 && maxY-start>best){best=maxY-start;top=start;bottom=maxY}')
+          s=s.replace('val left=w*8/100; val right=w*92/100','''val left=w*settings.getInt("left",8)/100; val right=w*settings.getInt("right",92)/100
+              detectedSpeaker="Narrator"
+              val nameTop=(top-w*12/100).coerceAtLeast(0)
+              val nameBottom=(top+w*5/100).coerceAtMost(bottom)
+              if(nameBottom>nameTop){
+                  val header=android.graphics.Bitmap.createBitmap(b,left,nameTop,right-left,nameBottom-nameTop)
+                  try {
+                      ocr?.pageSegMode=7
+                      ocr?.setImage(header)
+                      val candidateName=ocr?.utF8Text.orEmpty().trim()
+                      if(candidateName.matches(Regex("[А-ЯЁ][а-яё]+(?:[ -][А-ЯЁ][а-яё]+)?"))) detectedSpeaker=candidateName
+                  } finally {header.recycle();ocr?.pageSegMode=6}
+              }
+              top=(top+w*5/100).coerceAtMost(bottom-1)''')
+          # Replace heuristic line dropping with separately recognized speaker.
+          begin=s.index('val header=lines.first().trim()')
+          end=s.index('speak(name,dialogue) }',begin)+len('speak(name,dialogue) }')
+          s=s[:begin]+'''val name=detectedSpeaker
+              val dialogue=lines.joinToString(" ")
+              if(dialogue.any{it.isLetter()}) { status(name+": "+dialogue.take(140)); speak(name,dialogue) }'''+s[end:]
+          s=s.replace('t.init(filesDir.absolutePath,"rus",0)','t.init(filesDir.absolutePath,"rus",1)')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          s=p.read_text().replace('Romance Voice AI 0.13','Romance Voice AI 0.14').replace('t.init(filesDir.absolutePath,"rus",0)','t.init(filesDir.absolutePath,"rus",1)')
+          s=s.replace('button("Проверить OCR")','''button("Область распознавания") {
+              val prefs=getSharedPreferences("ocr_region",0)
+              val panel=android.widget.LinearLayout(this).apply{orientation=1}
+              val keys=listOf("top","bottom","left","right")
+              val defaults=listOf(0,100,8,92)
+              val fields=keys.mapIndexed { i,k ->
+                  android.widget.EditText(this).apply {
+                      hint=listOf("Верх %","Низ %","Слева %","Справа %")[i]
+                      inputType=2;setText(prefs.getInt(k,defaults[i]).toString());panel.addView(this)
+                  }
+              }
+              android.app.AlertDialog.Builder(this).setTitle("Область OCR (0–100%)").setView(panel).setPositiveButton("Сохранить"){_,_->
+                  val v=fields.mapIndexed{i,f->f.text.toString().toIntOrNull()?.coerceIn(0,100) ?: defaults[i]}
+                  if(v[1]>v[0]+5 && v[3]>v[2]+10){val e=prefs.edit();keys.forEachIndexed{i,k->e.putInt(k,v[i])};e.apply()}
+                  else Toast.makeText(this,"Неверная область",1).show()
+              }.setNegativeButton("Отмена",null).show()
+          }
+          button("Проверить OCR")''')
+          p.write_text(s)
+          # Upgrade to LSTM-capable Tesseract Android binding.
+          for p in Path('app/src/main/java').rglob('*.kt'):
+              p.write_text(p.read_text().replace('com.googlecode.tesseract.android','cz.adaptech.tesseract4android'))
+          p=Path('app/build.gradle.kts')
+          s=p.read_text().replace('versionCode = 13','versionCode = 14').replace('versionName = "0.13"','versionName = "0.14"')
+          s,n=re.subn(r'implementation\("[^"]*tess-two[^"]*"\)', 'implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")',s)
+          assert n==1,"OCR dependency not found"
+          p.write_text(s)
+          for p in Path('.').glob('settings.gradle*'):
+              s=p.read_text().replace('mavenCentral()', 'mavenCentral(); maven { url = uri("https://jitpack.io") }')
+              p.write_text(s)
           PY
       - name: Build
         working-directory: RomanceVoice-v03
