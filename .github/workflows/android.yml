@@ -290,6 +290,16 @@ jobs:
           p.write_text(p.read_text().replace('Romance Voice AI 0.11','Romance Voice AI 0.12'))
           p=Path('app/build.gradle.kts')
           p.write_text(p.read_text().replace('versionCode = 11','versionCode = 12').replace('versionName = "0.11"','versionName = "0.12"'))
+          p=Path('app/src/main/java/com/romancevoice/LocalVoice.kt')
+          s=p.read_text()
+          import re
+          s,n=re.subn(r'val cleaned = [^\n]+',lambda m: 'val cleaned = text.replace(Regex("[^А-Яа-яЁё]+")," ").trim()',s,count=1)
+          assert n==1, "Speech sanitizer not found"
+          p.write_text(s)
+          p=Path('app/src/main/java/com/romancevoice/MainActivity.kt')
+          p.write_text(p.read_text().replace('Romance Voice AI 0.12','Romance Voice AI 0.13'))
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 12','versionCode = 13').replace('versionName = "0.12"','versionName = "0.13"'))
           PY
       - name: Build
         working-directory: RomanceVoice-v03
