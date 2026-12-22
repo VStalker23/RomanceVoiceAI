@@ -382,6 +382,7 @@ jobs:
               }
           }
           EOF
+          printf '\nandroid.useAndroidX=true\n' >> gradle.properties
           gradle assembleDebug --stacktrace --console=plain --max-workers=2
       - uses: actions/upload-artifact@v4
         with:
