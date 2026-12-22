@@ -353,7 +353,7 @@ jobs:
           p.write_text(s)
           # Upgrade to LSTM-capable Tesseract Android binding.
           for p in Path('app/src/main/java').rglob('*.kt'):
-              p.write_text(p.read_text().replace('com.googlecode.tesseract.android','cz.adaptech.tesseract4android'))
+              p.write_text(p.read_text().replace('t.end()', 't.recycle()').replace('ocr?.end()', 'ocr?.recycle()'))
           p=Path('app/build.gradle.kts')
           s=p.read_text().replace('versionCode = 13','versionCode = 14').replace('versionName = "0.13"','versionName = "0.14"')
           s,n=re.subn(r'implementation\("[^"]*tess-two[^"]*"\)', 'implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")',s)
